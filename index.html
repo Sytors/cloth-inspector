@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#14161a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="3D拆布料" />
+  <title>布料拆解 · 手机/电脑 3D 模型查看器</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Hidden file inputs -->
+    <input
+      type="file"
+      id="file-input"
+      class="sr-only"
+      multiple
+      accept=".zip,.pmx,.glb,.obj,.mtl,.png,.jpg,.jpeg,.webp,.bmp,.tga,.gif"
+    />
+    <input
+      type="file"
+      id="folder-input"
+      class="sr-only"
+      webkitdirectory
+      directory
+      multiple
+    />
+
+    <!-- Main 3D Viewport -->
+    <main id="viewport-wrap" class="bg-dark">
+      <canvas id="gl-canvas"></canvas>
+
+      <!-- Top HUD Toolbar -->
+      <div id="hud-toolbar" class="hud-toolbar hidden" role="toolbar" aria-label="视图工具栏">
+        <button class="hud-btn hud-primary" id="btn-open-model" title="切换/打开本地模型">换模型</button>
+
+        <div class="hud-divider"></div>
+
+        <div class="hud-group" id="view-presets">
+          <button class="hud-btn" data-view="front" title="正面 (1)">正</button>
+          <button class="hud-btn" data-view="back" title="背面 (2)">背</button>
+          <button class="hud-btn" data-view="left" title="左侧 (3)">左</button>
+          <button class="hud-btn" data-view="right" title="右侧 (4)">右</button>
+          <button class="hud-btn desktop-only" data-view="top" title="俯视 (5)">顶</button>
+          <button class="hud-btn" data-view="reset" title="重置视角 (R)">重置</button>
+        </div>
+
+        <div class="hud-divider"></div>
+
+        <div class="hud-group" id="render-modes">
+          <button class="hud-btn active" data-mode="0" title="柔和工作室光照">柔和</button>
+          <button class="hud-btn" data-mode="1" title="无阴影纯贴图原色">原色</button>
+          <button class="hud-btn" data-mode="2" title="白模法线结构视图">白模</button>
+        </div>
+
+        <div class="hud-divider desktop-only"></div>
+
+        <div class="hud-group desktop-only" id="bg-modes">
+          <button class="hud-btn active" data-bg="dark" title="深灰背景">深灰</button>
+          <button class="hud-btn" data-bg="light" title="浅灰背景">浅灰</button>
+          <button class="hud-btn" data-bg="white" title="纯白背景">纯白</button>
+          <button class="hud-btn" data-bg="checker" title="棋盘格背景">棋盘</button>
+        </div>
+
+        <button class="hud-btn mobile-only" id="btn-cycle-bg" title="切换背景色">背景</button>
+        <button class="hud-btn" id="btn-wireframe" title="切换线框叠加">线框</button>
+        <button class="hud-btn desktop-only" id="btn-toggle-sidebar" title="展开/收起右侧面板">面板</button>
+      </div>
+
+      <!-- Desktop subtle shortcut hint -->
+      <div id="hud-hint" class="hud-hint hidden">
+        拖动旋转 · 滚轮/双指缩放 · 中键/双指平移 · 点布片选中 · 双击聚焦 · H隐藏 S独显 F聚焦 A全显 Ctrl+Z撤销
+      </div>
+
+      <!-- Floating Selection Bar -->
+      <div id="selection-bar" class="hidden" role="region" aria-label="已选布片操作">
+        <div class="sel-info">
+          <span id="sel-name" class="sel-name">-</span>
+          <span id="sel-meta" class="sel-meta">-</span>
+          <button class="btn-sm btn-ghost sel-close-btn" id="sel-close" title="取消选择 (Esc)">✕</button>
+        </div>
+        <div class="sel-actions">
+          <button class="btn-sm" id="sel-hide" title="隐藏此布片 (H)">隐藏</button>
+          <button class="btn-sm" id="sel-solo" title="单独查看此布片 (S)">独显</button>
+          <button class="btn-sm" id="sel-focus" title="聚焦放大到此布片 (F)">聚焦</button>
+          <button class="btn-sm" id="sel-isolate-mat" title="仅保留同材质里的当前布片">反选隐藏</button>
+          <label class="sel-pull">
+            <span>拉出</span>
+            <input type="range" id="sel-pullout" min="0" max="100" value="0" />
+            <span id="sel-pullout-val" class="mono">0%</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Welcome / Dropzone Screen -->
+      <div id="welcome-overlay">
+        <div class="welcome-card">
+          <div class="welcome-badge">100% 本地离线 · 绝不上传模型</div>
+          <h1 class="welcome-title">3D 模型布料拆解查看器</h1>
+          <p class="welcome-desc">
+            免装 Blender，iPhone / 安卓 / 电脑浏览器直接打开。自动按网格连通性拆分独立布片，支持点选隐藏、孤立查看、爆炸拆解与贴图原色吸色。
+          </p>
+
+          <div class="welcome-actions">
+            <button class="btn-hero" id="btn-pick-files">
+              选择模型文件 / ZIP 压缩包
+            </button>
+            <div class="welcome-sub-actions">
+              <button class="btn-secondary" id="btn-pick-folder">选择文件夹（电脑）</button>
+              <button class="btn-secondary btn-demo" id="btn-load-demo">体验示例（分层礼服）</button>
+            </div>
+          </div>
+
+          <div class="format-pills">
+            <span class="pill">ZIP（PMX + 贴图）</span>
+            <span class="pill">PMX + PNG/TGA</span>
+            <span class="pill">GLB (glTF 2.0)</span>
+            <span class="pill">OBJ + MTL</span>
+          </div>
+
+          <p class="welcome-tip">
+            iPhone 用户：直接从「文件」App 选中包含 PMX 和贴图的 <code>.zip</code> 压缩包即可秒开；点 Safari 底部「分享 → 添加到主屏幕」可离线使用。电脑端也可直接拖放文件或整个文件夹到这里。
+          </p>
+        </div>
+      </div>
+
+      <!-- Drag-over highlight overlay -->
+      <div id="drop-overlay" class="hidden">
+        <div class="drop-box">松开即可在本地解析并打开 3D 模型</div>
+      </div>
+
+      <!-- Loading overlay -->
+      <div id="loading-overlay" class="hidden">
+        <div class="loader-card">
+          <div class="spinner"></div>
+          <div id="loading-title" class="loader-title">正在解析模型...</div>
+          <div id="loading-sub" class="loader-sub">纯浏览器本地处理中</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Inspector Panel: Right Sidebar on Desktop / Bottom Sheet Drawer on Mobile -->
+    <aside id="sidebar" class="drawer-collapsed">
+      <!-- Mobile drawer handle bar -->
+      <div id="drawer-handle" class="drawer-handle mobile-only" role="button" tabindex="0" aria-label="展开或收起拆解面板">
+        <div class="drawer-pill"></div>
+        <div class="drawer-summary">
+          <span id="mobile-model-name" class="drawer-title">布料拆解面板</span>
+          <span id="mobile-drawer-hint" class="drawer-hint">点击展开</span>
+        </div>
+      </div>
+
+      <header class="sidebar-header">
+        <div class="model-title-wrap">
+          <h2 id="model-name">未加载模型</h2>
+          <span id="model-stats" class="model-stats">等待载入</span>
+        </div>
+      </header>
+
+      <nav class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="parts" role="tab" aria-selected="true">材质与布片</button>
+        <button class="tab-btn" data-tab="textures" role="tab" aria-selected="false">贴图取色</button>
+        <button class="tab-btn" data-tab="hidden" role="tab" aria-selected="false">已隐藏 <span id="hidden-badge" class="badge hidden">0</span></button>
+      </nav>
+
+      <!-- Tab 1: Materials & Cloth Islands -->
+      <section id="tab-parts" class="tab-panel active">
+        <div class="panel-controls">
+          <div class="quick-row">
+            <button class="btn-action" id="btn-show-all">全部显示</button>
+            <button class="btn-action" id="btn-cloth-only">仅看服装</button>
+            <button class="btn-action" id="btn-undo" disabled>撤销隐藏</button>
+          </div>
+          <div class="explode-box">
+            <div class="explode-header">
+              <span>爆炸拆解</span>
+              <span id="explode-val" class="mono">0%</span>
+            </div>
+            <input type="range" id="explode-slider" min="0" max="100" value="0" />
+            <div class="explode-footer">
+              <label class="checkbox-label">
+                <input type="checkbox" id="explode-cloth-only" checked />
+                <span>仅炸开服装</span>
+              </label>
+              <button class="btn-link" id="btn-reset-explode">全部归位</button>
+            </div>
+          </div>
+          <div class="search-row">
+            <input type="text" id="mat-search" placeholder="筛选材质或布片..." />
+          </div>
+        </div>
+
+        <div id="material-list" class="scroll-list"></div>
+      </section>
+
+      <!-- Tab 2: Texture Color Reference -->
+      <section id="tab-textures" class="tab-panel">
+        <div class="panel-tip">点击贴图打开大图取色器；手机端轻触或拖动即可读取 HEX / RGB 色值。</div>
+        <div id="texture-grid" class="texture-grid"></div>
+      </section>
+
+      <!-- Tab 3: Hidden Items -->
+      <section id="tab-hidden" class="tab-panel">
+        <div class="panel-controls">
+          <div class="quick-row">
+            <button class="btn-action" id="btn-restore-all">全部恢复显示</button>
+            <button class="btn-action" id="btn-undo-hidden" disabled>撤销上次隐藏</button>
+          </div>
+        </div>
+        <div id="hidden-list" class="scroll-list"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Texture Color Sampler Modal -->
+  <div id="tex-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="贴图取色器">
+    <div class="modal-backdrop" id="tex-modal-backdrop"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <strong id="tex-modal-title">贴图</strong>
+          <span id="tex-modal-size" class="modal-sub"></span>
+        </div>
+        <div class="color-readout">
+          <span id="color-swatch" class="swatch"></span>
+          <span id="color-hex" class="mono">#FFFFFF</span>
+          <span id="color-rgb" class="mono muted desktop-only">rgb(255, 255, 255)</span>
+          <button class="btn-sm" id="btn-copy-hex">复制</button>
+        </div>
+        <button class="btn-sm btn-ghost" id="tex-modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <canvas id="tex-modal-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./parsers.js"></script>
+  <script src="./viewer.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

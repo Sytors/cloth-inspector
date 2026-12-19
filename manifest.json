@@ -1,0 +1,19 @@
+{
+  "name": "布料拆解 · 3D 模型手机查看器",
+  "short_name": "3D拆布料",
+  "description": "纯本地免安装 3D 模型布料拆解与取色工具，支持 PMX / ZIP / GLB / OBJ，适用于 iPhone、安卓与电脑浏览器。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14161a",
+  "theme_color": "#14161a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

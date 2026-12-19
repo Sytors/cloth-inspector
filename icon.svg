@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e2430"/>
+      <stop offset="100%" stop-color="#12151b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7bc4ff"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
+  <g fill="none" stroke="url(#accent)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Layered 3D cloth diamond slices -->
+    <polygon points="128,44 198,82 128,120 58,82" fill="rgba(123,196,255,0.2)"/>
+    <polyline points="58,128 128,166 198,128"/>
+    <polyline points="58,172 128,210 198,172"/>
+  </g>
+</svg>
