@@ -34,6 +34,20 @@
   const btnUndo = el("btn-undo");
   const btnUndoHidden = el("btn-undo-hidden");
   const toastEl = el("toast");
+  const guideBanner = el("guide-banner");
+  const guideStepPill = el("guide-step-pill");
+  const guideText = el("guide-text");
+  const guideNextBtn = el("guide-next");
+  const helpModal = el("help-modal");
+  const btnReturnViewer = el("btn-return-viewer");
+
+  const GUIDE_KEY = "cloth_inspector_guide_seen_v1";
+  const GUIDE_STEPS = [
+    "👆 先点一下模型上的衣服或裙子，试试选中独立布片并隐藏 / 单片拉出",
+    "💥 拖动「爆炸拆解」或点顶部「原色」，层层拉开看内衬与无阴影原色",
+    "🎨 点「贴图取色」标签页，点开任意贴图即可轻触或悬停复制 HEX 色值",
+  ];
+  let guideIdx = -1;
 
   const texModal = el("tex-modal");
   const texModalTitle = el("tex-modal-title");
@@ -70,11 +84,43 @@
     search: "",
   };
 
-  function showToast(msg) {
+  function showToast(msg, duration = 2200) {
     toastEl.textContent = msg;
     toastEl.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.add("hidden"), 1800);
+    toastTimer = setTimeout(() => toastEl.classList.add("hidden"), duration);
+  }
+
+  function showGuideStep(idx) {
+    if (idx < 0 || idx >= GUIDE_STEPS.length) {
+      dismissGuide(true);
+      return;
+    }
+    guideIdx = idx;
+    guideStepPill.textContent = `上手引导 ${idx + 1}/${GUIDE_STEPS.length}`;
+    guideText.textContent = GUIDE_STEPS[idx];
+    guideNextBtn.textContent = idx === GUIDE_STEPS.length - 1 ? "完成" : "下一步";
+    guideBanner.classList.remove("hidden");
+  }
+
+  function dismissGuide(markSeen = true) {
+    guideIdx = -1;
+    guideBanner.classList.add("hidden");
+    if (markSeen) {
+      try { localStorage.setItem(GUIDE_KEY, "1"); } catch {}
+    }
+  }
+
+  function maybeStartGuide() {
+    let seen = false;
+    try { seen = localStorage.getItem(GUIDE_KEY) === "1"; } catch {}
+    if (!seen) showGuideStep(0);
+  }
+
+  function advanceGuideIfAt(expectedIdx) {
+    if (guideIdx === expectedIdx) {
+      showGuideStep(expectedIdx + 1);
+    }
   }
 
   function isMobileLayout() {
@@ -83,7 +129,7 @@
 
   function setDrawerExpanded(expanded) {
     sidebar.classList.toggle("drawer-collapsed", !expanded);
-    mobileDrawerHint.textContent = expanded ? "点击收起 ▼" : "点击展开 ▲";
+    mobileDrawerHint.textContent = expanded ? "收起面板 ▼" : "展开面板 ▲";
   }
 
   function resetModelState() {
@@ -270,6 +316,7 @@
     if (iid >= 0 && meta) {
       state.expandedMats.add(meta.islands[iid].matIndex);
       if (isMobileLayout()) setDrawerExpanded(false);
+      advanceGuideIfAt(0);
     }
     refreshSelectionBar();
     renderMaterialList();
@@ -607,8 +654,9 @@
     const statsText = `${meta.materials.length} 材质 · ${meta.islands.length} 布片 · ${(meta.triCount / 1000).toFixed(1)}k 面`;
     el("model-name").textContent = meta.modelName;
     el("model-stats").textContent = statsText;
-    mobileModelName.textContent = `${meta.modelName}（${meta.materials.length} 材质 · ${meta.islands.length} 布片）`;
+    mobileModelName.textContent = `${meta.modelName} · 拆解 / 爆炸 / 取色`;
     document.title = `${meta.modelName} · 3D 布料拆解`;
+    btnReturnViewer.classList.remove("hidden");
 
     welcomeOverlay.classList.add("hidden");
     hudToolbar.classList.remove("hidden");
@@ -622,7 +670,14 @@
 
     await v.loadModel(parsed, (msg) => { loadingSub.textContent = msg; });
     loadingOverlay.classList.add("hidden");
-    showToast(`已载入 ${meta.modelName}（${meta.islands.length} 块独立布片）`);
+
+    const validTexCount = meta.textures.filter((t) => t.url).length;
+    if (meta.textures.length > 0 && validTexCount === 0) {
+      showToast("提示：检测到缺少贴图（白模），请传包含贴图的 .zip 或整个文件夹", 4500);
+    } else {
+      showToast(`已载入 ${meta.modelName}（${meta.islands.length} 块独立布片）`);
+    }
+    maybeStartGuide();
   }
 
   async function handleFiles(fileList) {
@@ -695,6 +750,20 @@
     }
   });
   el("btn-load-demo").addEventListener("click", loadDemo);
+  btnReturnViewer.addEventListener("click", () => welcomeOverlay.classList.add("hidden"));
+
+  // Onboarding guide & Help modal controls
+  guideNextBtn.addEventListener("click", () => showGuideStep(guideIdx + 1));
+  el("guide-dismiss").addEventListener("click", () => dismissGuide(true));
+  el("btn-help").addEventListener("click", () => helpModal.classList.remove("hidden"));
+  el("help-modal-close").addEventListener("click", () => helpModal.classList.add("hidden"));
+  el("help-modal-backdrop").addEventListener("click", () => helpModal.classList.add("hidden"));
+  el("btn-help-ok").addEventListener("click", () => helpModal.classList.add("hidden"));
+  el("btn-replay-guide").addEventListener("click", () => {
+    helpModal.classList.add("hidden");
+    try { localStorage.removeItem(GUIDE_KEY); } catch {}
+    showGuideStep(0);
+  });
 
   fileInput.addEventListener("change", () => handleFiles(fileInput.files));
   folderInput.addEventListener("change", () => handleFiles(folderInput.files));
@@ -745,6 +814,7 @@
     if (!btn) return;
     state.renderMode = Number(btn.dataset.mode);
     document.querySelectorAll("#render-modes .hud-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    if (state.renderMode === 1) advanceGuideIfAt(1);
     viewer?.requestRender();
   });
 
@@ -794,6 +864,7 @@
       document.querySelectorAll(".tab-panel").forEach((p) => {
         p.classList.toggle("active", p.id === "tab-" + target);
       });
+      if (target === "textures") advanceGuideIfAt(2);
     });
   });
 
@@ -807,6 +878,7 @@
   explodeSlider.addEventListener("input", () => {
     state.explode = Number(explodeSlider.value) / 100;
     explodeVal.textContent = `${explodeSlider.value}%`;
+    if (state.explode > 0.1) advanceGuideIfAt(1);
     viewer?.requestRender();
   });
 
@@ -868,7 +940,8 @@
     else if (k === "4") viewer?.resetView("right");
     else if (k === "5") viewer?.resetView("top");
     else if (k === "escape") {
-      if (!texModal.classList.contains("hidden")) texModal.classList.add("hidden");
+      if (!helpModal.classList.contains("hidden")) helpModal.classList.add("hidden");
+      else if (!texModal.classList.contains("hidden")) texModal.classList.add("hidden");
       else if (!welcomeOverlay.classList.contains("hidden") && meta) welcomeOverlay.classList.add("hidden");
       else selectIsland(-1);
     }

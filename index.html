@@ -21,7 +21,7 @@
       id="file-input"
       class="sr-only"
       multiple
-      accept=".zip,.pmx,.glb,.obj,.mtl,.png,.jpg,.jpeg,.webp,.bmp,.tga,.gif"
+      accept=".zip,.pmx,.glb,.obj,.mtl,.png,.jpg,.jpeg,.webp,.bmp,.tga,.gif,.rar,.7z"
     />
     <input
       type="file"
@@ -36,9 +36,10 @@
     <main id="viewport-wrap" class="bg-dark">
       <canvas id="gl-canvas"></canvas>
 
-      <!-- Top HUD Toolbar -->
-      <div id="hud-toolbar" class="hud-toolbar hidden" role="toolbar" aria-label="视图工具栏">
-        <button class="hud-btn hud-primary" id="btn-open-model" title="切换/打开本地模型">换模型</button>
+      <!-- Top HUD Stack (Toolbar + Onboarding Guide, never overlaps) -->
+      <div class="hud-top-stack">
+        <div id="hud-toolbar" class="hud-toolbar hidden" role="toolbar" aria-label="视图工具栏">
+        <button class="hud-btn hud-primary" id="btn-open-model" title="切换或导入本地模型">换模型</button>
 
         <div class="hud-divider"></div>
 
@@ -70,7 +71,21 @@
 
         <button class="hud-btn mobile-only" id="btn-cycle-bg" title="切换背景色">背景</button>
         <button class="hud-btn" id="btn-wireframe" title="切换线框叠加">线框</button>
+        <button class="hud-btn" id="btn-help" title="查看手势、快捷键与使用指南">指南</button>
         <button class="hud-btn desktop-only" id="btn-toggle-sidebar" title="展开/收起右侧面板">面板</button>
+      </div>
+
+      <!-- Interactive First-Time Onboarding Coachmark -->
+      <div id="guide-banner" class="guide-banner hidden" role="status" aria-live="polite">
+        <div class="guide-top">
+          <span id="guide-step-pill" class="guide-step-pill">上手引导 1/3</span>
+          <span id="guide-text" class="guide-text">点一下模型上的衣服或裙子，试试选中独立布片并隐藏它</span>
+        </div>
+        <div class="guide-actions">
+          <button class="btn-sm" id="guide-next">下一步</button>
+          <button class="btn-sm btn-ghost" id="guide-dismiss">我会了</button>
+        </div>
+      </div>
       </div>
 
       <!-- Desktop subtle shortcut hint -->
@@ -101,38 +116,74 @@
       <!-- Welcome / Dropzone Screen -->
       <div id="welcome-overlay">
         <div class="welcome-card">
-          <div class="welcome-badge">100% 本地离线 · 绝不上传模型</div>
+          <div class="welcome-head">
+            <img src="./icon.svg" alt="" class="welcome-logo" />
+            <div class="welcome-badge">100% 本地离线 · 模型绝不上传</div>
+          </div>
+
           <h1 class="welcome-title">3D 模型布料拆解查看器</h1>
           <p class="welcome-desc">
-            免装 Blender，iPhone / 安卓 / 电脑浏览器直接打开。自动按网格连通性拆分独立布片，支持点选隐藏、孤立查看、爆炸拆解与贴图原色吸色。
+            不用装 Blender，iPhone / 安卓 / 电脑浏览器直接拆开看服装分层、裙摆内衬与布料原色。
           </p>
+
+          <!-- Visual 3-Step Guide -->
+          <div class="welcome-steps">
+            <div class="step-chip">
+              <span class="step-num">1</span>
+              <div>
+                <strong>选模型 / ZIP</strong>
+                <span>无需解压直接读</span>
+              </div>
+            </div>
+            <div class="step-chip">
+              <span class="step-num">2</span>
+              <div>
+                <strong>点布料拆分</strong>
+                <span>隐藏·独显·爆炸</span>
+              </div>
+            </div>
+            <div class="step-chip">
+              <span class="step-num">3</span>
+              <div>
+                <strong>原色取色</strong>
+                <span>无阴影·复制HEX</span>
+              </div>
+            </div>
+          </div>
 
           <div class="welcome-actions">
             <button class="btn-hero" id="btn-pick-files">
               选择模型文件 / ZIP 压缩包
+              <span class="btn-hero-sub">手机推荐直接选含 PMX + 贴图的 .zip（支持 GLB / OBJ）</span>
             </button>
             <div class="welcome-sub-actions">
-              <button class="btn-secondary" id="btn-pick-folder">选择文件夹（电脑）</button>
-              <button class="btn-secondary btn-demo" id="btn-load-demo">体验示例（分层礼服）</button>
+              <button class="btn-secondary" id="btn-pick-folder">选择模型文件夹（电脑）</button>
+              <button class="btn-secondary btn-demo" id="btn-load-demo">✨ 没带模型？先试玩示例</button>
             </div>
+            <button class="btn-link welcome-return hidden" id="btn-return-viewer">← 返回当前正在查看的模型</button>
           </div>
 
           <div class="format-pills">
-            <span class="pill">ZIP（PMX + 贴图）</span>
+            <span class="pill">ZIP（自动识别中/日文名）</span>
             <span class="pill">PMX + PNG/TGA</span>
-            <span class="pill">GLB (glTF 2.0)</span>
+            <span class="pill">GLB</span>
             <span class="pill">OBJ + MTL</span>
           </div>
 
-          <p class="welcome-tip">
-            iPhone 用户：直接从「文件」App 选中包含 PMX 和贴图的 <code>.zip</code> 压缩包即可秒开；点 Safari 底部「分享 → 添加到主屏幕」可离线使用。电脑端也可直接拖放文件或整个文件夹到这里。
-          </p>
+          <details class="welcome-faq">
+            <summary>📖 新手必看：iPhone 怎么离线用？为什么打开是白模？</summary>
+            <ul>
+              <li><strong>iPhone 离线用</strong>：用 Safari 打开本页 → 点底部「分享」→「添加到主屏幕」，以后断网也能全屏打开。</li>
+              <li><strong>避免白模（带出颜色贴图）</strong>：不要只单选一个 <code>.pmx</code>！手机端请直接选包含 <code>.pmx</code> 和 <code>tex/</code> 的整个 <code>.zip</code>；电脑端直接拖入整个文件夹。</li>
+              <li><strong>遇到 .rar / .7z</strong>：浏览器原生仅支持 <code>.zip</code>，请先解压（电脑直接拖文件夹）或重新打包为 <code>.zip</code>。</li>
+            </ul>
+          </details>
         </div>
       </div>
 
       <!-- Drag-over highlight overlay -->
       <div id="drop-overlay" class="hidden">
-        <div class="drop-box">松开即可在本地解析并打开 3D 模型</div>
+        <div class="drop-box">松开即可在本地解析并打开 3D 模型（支持文件夹 / ZIP / PMX / GLB / OBJ）</div>
       </div>
 
       <!-- Loading overlay -->
@@ -151,8 +202,8 @@
       <div id="drawer-handle" class="drawer-handle mobile-only" role="button" tabindex="0" aria-label="展开或收起拆解面板">
         <div class="drawer-pill"></div>
         <div class="drawer-summary">
-          <span id="mobile-model-name" class="drawer-title">布料拆解面板</span>
-          <span id="mobile-drawer-hint" class="drawer-hint">点击展开</span>
+          <span id="mobile-model-name" class="drawer-title">布料拆解 · 爆炸 · 取色</span>
+          <span id="mobile-drawer-hint" class="drawer-hint">展开面板 ▲</span>
         </div>
       </div>
 
@@ -179,7 +230,7 @@
           </div>
           <div class="explode-box">
             <div class="explode-header">
-              <span>爆炸拆解</span>
+              <span>爆炸拆解（拉开多层布料）</span>
               <span id="explode-val" class="mono">0%</span>
             </div>
             <input type="range" id="explode-slider" min="0" max="100" value="0" />
@@ -201,7 +252,7 @@
 
       <!-- Tab 2: Texture Color Reference -->
       <section id="tab-textures" class="tab-panel">
-        <div class="panel-tip">点击贴图打开大图取色器；手机端轻触或拖动即可读取 HEX / RGB 色值。</div>
+        <div class="panel-tip">点击任意贴图打开大图取色器；手机端轻触或拖动、电脑端悬停或点击即可读取并复制 HEX / RGB 色值。</div>
         <div id="texture-grid" class="texture-grid"></div>
       </section>
 
@@ -216,6 +267,56 @@
         <div id="hidden-list" class="scroll-list"></div>
       </section>
     </aside>
+  </div>
+
+  <!-- Help & Gesture Quick Reference Modal -->
+  <div id="help-modal" class="modal hidden" role="dialog" aria-modal="true" aria-label="使用指南与手势速查">
+    <div class="modal-backdrop" id="help-modal-backdrop"></div>
+    <div class="modal-card help-modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <strong>使用指南 & 手势速查</strong>
+          <span class="modal-sub">100% 本地浏览器运行，不上传任何模型</span>
+        </div>
+        <button class="btn-sm btn-ghost" id="help-modal-close">✕</button>
+      </div>
+      <div class="help-body">
+        <section class="help-section">
+          <h3>🖐️ 视角与选布料操作</h3>
+          <div class="help-grid">
+            <div class="help-kv"><span>旋转模型</span><strong>单指拖动 / 鼠标左或右键拖</strong></div>
+            <div class="help-kv"><span>放大缩小</span><strong>双指捏合 / 鼠标滚轮</strong></div>
+            <div class="help-kv"><span>平移画面</span><strong>双指拖动 / 中键或 Shift+左键</strong></div>
+            <div class="help-kv"><span>选中布片</span><strong>轻点或单击任意衣服部位</strong></div>
+            <div class="help-kv"><span>聚焦放大</span><strong>双击布片 或按 <code>F</code></strong></div>
+            <div class="help-kv"><span>快捷操作</span><strong><code>H</code>隐藏 · <code>S</code>独显 · <code>A</code>全显 · <code>Ctrl+Z</code>撤销</strong></div>
+          </div>
+        </section>
+
+        <section class="help-section">
+          <h3>🧵 拆布料与看颜色实用技巧</h3>
+          <ul class="help-list">
+            <li><strong>掀开外裙看内衬</strong>：直接点外裙选「隐藏」，或在「材质与布片」点材质右侧的 <strong>「半透」</strong> 透视内部结构。</li>
+            <li><strong>把单块布片拉出来 360° 看</strong>：选中布片后拖动底部栏的 <strong>「拉出」</strong> 滑块，或拖动侧栏的 <strong>「爆炸拆解」</strong> 一次性拉开整套衣服。</li>
+            <li><strong>看真实无阴影原色</strong>：点顶部 <strong>「原色」</strong> 关闭光照阴影；切到 <strong>「贴图取色」</strong> 标签页点开任意贴图即可精确吸取 HEX 色号。</li>
+          </ul>
+        </section>
+
+        <section class="help-section">
+          <h3>📱 导入避坑 & iPhone 离线安装</h3>
+          <ul class="help-list">
+            <li><strong>为什么打开是白模？</strong>单选一个 <code>.pmx</code> 会缺少贴图；手机请直接选整个 <code>.zip</code> 压缩包，电脑直接点「选择文件夹」或把整个文件夹拖进窗口。</li>
+            <li><strong>.rar / .7z 怎么办？</strong>浏览器只支持 <code>.zip</code>，请先解压（电脑拖文件夹）或重新压缩为 <code>.zip</code>。</li>
+            <li><strong>iPhone 离线桌面版</strong>：用 Safari 打开本页 → 点底部「分享」→「添加到主屏幕」，断网照样全屏使用。</li>
+          </ul>
+        </section>
+
+        <div class="help-footer">
+          <button class="btn-sm" id="btn-replay-guide">重新显示 3 步新手引导</button>
+          <button class="btn-sm active" id="btn-help-ok">知道了</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Texture Color Sampler Modal -->

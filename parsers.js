@@ -1245,8 +1245,13 @@
     if (files.length === 0) throw new Error("未选择任何文件");
 
     let allEntries = [];
+    let unsupportedArchive = null;
     for (const f of files) {
       const name = f.webkitRelativePath || f.name;
+      if (/\.(rar|7z)$/i.test(f.name)) {
+        unsupportedArchive = f.name;
+        continue;
+      }
       if (/\.zip$/i.test(f.name)) {
         if (onProgress) onProgress(`读取压缩包 ${f.name}...`);
         const buf = await f.arrayBuffer();
@@ -1267,6 +1272,10 @@
 
     const obj = allEntries.find((e) => /\.obj$/i.test(e.name));
     if (obj) return await parseObj(obj, allEntries, onProgress);
+
+    if (unsupportedArchive) {
+      throw new Error(`浏览器暂不支持直接解压 ${unsupportedArchive}（.rar/.7z），请先解压成文件夹（电脑可直接拖入）或重新打成 .zip 再选`);
+    }
 
     throw new Error("未找到可识别的 3D 模型文件（支持 .zip / .pmx / .glb / .obj）");
   }
